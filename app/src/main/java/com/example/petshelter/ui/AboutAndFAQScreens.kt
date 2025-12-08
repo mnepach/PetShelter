@@ -80,11 +80,11 @@ fun AboutScreen() {
                 Column(
                     modifier = Modifier.padding(20.dp)
                 ) {
-                    InfoRow(icon = "📍", title = "Адрес", text = "г. Москва, ул. Доброты, д. 10")
+                    InfoRow(icon = "📍", title = "Адрес", text = "г. Минск, ул. Доброты, д. 10")
                     Divider(modifier = Modifier.padding(vertical = 12.dp))
-                    InfoRow(icon = "📞", title = "Телефон", text = "+7 (495) 123-45-67")
+                    InfoRow(icon = "📞", title = "Телефон", text = "+375 (44) 111-1111")
                     Divider(modifier = Modifier.padding(vertical = 12.dp))
-                    InfoRow(icon = "📧", title = "Email", text = "info@petshelter.ru")
+                    InfoRow(icon = "📧", title = "Email", text = "info@petshelter.by")
                     Divider(modifier = Modifier.padding(vertical = 12.dp))
                     InfoRow(icon = "⏰", title = "Часы работы", text = "Пн-Вс: 9:00 - 18:00")
                 }

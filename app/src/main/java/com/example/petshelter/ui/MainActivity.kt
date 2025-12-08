@@ -3,19 +3,14 @@ package com.example.petshelter.ui
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,7 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -153,6 +148,7 @@ fun PetShelterApp() {
         }
     }
 }
+
 @Composable
 fun HomeScreen(
     navController: NavController,
@@ -208,6 +204,7 @@ fun HomeScreen(
                         PetCard(
                             pet = pet,
                             isReserved = false,
+                            reservationInfo = null,
                             onClick = { navController.navigate("pet/${pet.id}") },
                             modifier = Modifier.weight(1f)
                         )
@@ -236,9 +233,11 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         rowPets.forEach { pet ->
+                            val request = adoptionRequests.find { it.petId == pet.id }
                             PetCard(
                                 pet = pet,
                                 isReserved = true,
+                                reservationInfo = request?.let { "${it.userName}\n${it.userPhone}" },
                                 onClick = { navController.navigate("pet/${pet.id}") },
                                 modifier = Modifier.weight(1f)
                             )
@@ -260,12 +259,13 @@ fun HomeScreen(
 fun PetCard(
     pet: Pet,
     isReserved: Boolean,
+    reservationInfo: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
         modifier = modifier
-            .height(240.dp)
+            .height(if (isReserved && reservationInfo != null) 300.dp else 240.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
@@ -300,7 +300,7 @@ fun PetCard(
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = "Забронирован",
+                            text = "В ожидании",
                             fontSize = 10.sp,
                             color = Color.White,
                             fontWeight = FontWeight.Bold
@@ -334,6 +334,19 @@ fun PetCard(
                     fontSize = 12.sp,
                     color = Color.Gray
                 )
+
+                if (isReserved && reservationInfo != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Divider()
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = reservationInfo,
+                        fontSize = 11.sp,
+                        color = Color(0xFFFF6F00),
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 16.sp
+                    )
+                }
             }
         }
     }
@@ -345,6 +358,27 @@ fun getAgeWord(age: Int): String {
         age % 10 in 2..4 && age % 100 !in 12..14 -> "года"
         else -> "лет"
     }
+}
+
+fun formatPhoneNumber(input: String): String {
+    val digits = input.filter { it.isDigit() }
+    val formatted = StringBuilder()
+
+    formatted.append("+375")
+
+    if (digits.length > 3) {
+        formatted.append("-${digits.substring(3, minOf(5, digits.length))}")
+    }
+
+    if (digits.length > 5) {
+        formatted.append("-${digits.substring(5, minOf(8, digits.length))}")
+    }
+
+    if (digits.length > 8) {
+        formatted.append("-${digits.substring(8, minOf(12, digits.length))}")
+    }
+
+    return formatted.toString()
 }
 
 @Composable
@@ -360,11 +394,15 @@ fun PetDetailScreen(
     }
 
     val pet by viewModel.selectedPet.collectAsState()
+    val adoptionRequests by viewModel.adoptionRequests.collectAsState()
     var showAdoptionDialog by remember { mutableStateOf(false) }
     var isReserved by remember { mutableStateOf(false) }
+    var reservationInfo by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(petId) {
+    LaunchedEffect(petId, adoptionRequests) {
         isReserved = viewModel.isPetReserved(petId)
+        val request = adoptionRequests.find { it.petId == petId }
+        reservationInfo = request?.let { "${it.userName}\n${it.userPhone}" }
     }
 
     pet?.let { currentPet ->
@@ -417,9 +455,9 @@ fun PetDetailScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Top
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = currentPet.name,
                                 fontSize = 32.sp,
@@ -433,6 +471,15 @@ fun PetDetailScreen(
                                 color = Color(0xFF66BB6A),
                                 modifier = Modifier.padding(top = 4.dp)
                             )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = currentPet.breed,
+                                fontSize = 18.sp,
+                                color = Color.Gray,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
 
                         if (isReserved) {
@@ -445,7 +492,7 @@ fun PetDetailScreen(
                                     .padding(horizontal = 16.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = "⏳ Забронирован",
+                                    text = "⏳ Собирается домой",
                                     fontSize = 14.sp,
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold
@@ -454,14 +501,35 @@ fun PetDetailScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = currentPet.breed,
-                        fontSize = 18.sp,
-                        color = Color.Gray,
-                        fontWeight = FontWeight.Medium
-                    )
+                    if (isReserved && reservationInfo != null) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Color(0xFFFFF9C4)
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp)
+                            ) {
+                                Text(
+                                    text = "📋 Информация о заявке",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFF6F00),
+                                    modifier = Modifier.padding(bottom = 8.dp)
+                                )
+                                Text(
+                                    text = reservationInfo!!,
+                                    fontSize = 14.sp,
+                                    color = Color.DarkGray,
+                                    lineHeight = 20.sp
+                                )
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(24.dp))
 
@@ -510,7 +578,7 @@ fun PetDetailScreen(
                         enabled = !isReserved
                     ) {
                         Text(
-                            text = if (isReserved) "Уже забронирован" else "❤️ Забрать питомца",
+                            text = if (isReserved) "Питомец уже нашёл семью" else "❤️ Забрать питомца",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -535,6 +603,7 @@ fun PetDetailScreen(
                             userPhone = userPhone
                         )
                         isReserved = true
+                        reservationInfo = "$userName\n$userPhone"
                         showAdoptionDialog = false
                     }
                 }
@@ -550,7 +619,7 @@ fun AdoptionDialog(
     onSubmit: (String, String) -> Unit
 ) {
     var userName by remember { mutableStateOf("") }
-    var userPhone by remember { mutableStateOf("") }
+    var userPhone by remember { mutableStateOf("+375-") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -582,24 +651,32 @@ fun AdoptionDialog(
 
                 OutlinedTextField(
                     value = userPhone,
-                    onValueChange = { userPhone = it },
+                    onValueChange = { newValue ->
+                        val digitsOnly = newValue.filter { it.isDigit() }
+                        if (digitsOnly.length <= 12) {
+                            userPhone = formatPhoneNumber(digitsOnly)
+                        }
+                    },
                     label = { Text("Телефон") },
+                    placeholder = { Text("+375-XX-XXX-XXXX") },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
                 )
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    if (userName.isNotBlank() && userPhone.isNotBlank()) {
+                    val digitsOnly = userPhone.filter { it.isDigit() }
+                    if (userName.isNotBlank() && digitsOnly.length == 12) {
                         onSubmit(userName, userPhone)
                     }
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF4CAF50)
                 ),
-                enabled = userName.isNotBlank() && userPhone.isNotBlank()
+                enabled = userName.isNotBlank() && userPhone.filter { it.isDigit() }.length == 12
             ) {
                 Text("Отправить", color = Color.White)
             }
