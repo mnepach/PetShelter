@@ -1,4 +1,7 @@
 package com.example.petshelter
 
-class PetShelterApplication {
-}
+import android.app.Application
+import dagger.hilt.android.HiltAndroidApp
+
+@HiltAndroidApp
+class PetShelterApplication : Application()
